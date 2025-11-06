@@ -1,5 +1,5 @@
 # tic-tac-toe-lilac 🟣
-Simple game tic tac toe with cute lilac touch, built using Flask (Python) and HTML. 
+Simple Tic-Tac-Toe game with a cute lilac touch, built using Flask (Python) and HTML. 
 Player plays as X and the computer plays as O. 
 This game powered by the Minimax Algorithm, which makes the game challenging.
 
