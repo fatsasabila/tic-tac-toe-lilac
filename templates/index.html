@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tic Tac Toe — Lilac Theme</title>
+  <style>
+    /* Lilac theme */
+    :root{
+      --bg1: #f3e8ff;
+      --bg2: #e8d7ff;
+      --accent: #9b59b6; /* lilac/dusky purple */
+      --accent-2: #c39bd3;
+      --card: #ffffff;
+      --muted: #6b6b6b;
+    }
+    html,body{height:100%;}
+    body{
+      margin:0; font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+      background: linear-gradient(135deg,var(--bg1),var(--bg2));
+      display:flex; align-items:center; justify-content:center; padding:32px;
+    }
+    .container{
+      width:420px; max-width:95%; background:var(--card); border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,0.08); padding:20px;
+    }
+    h1{margin:0 0 10px; color:var(--accent); font-size:20px; text-align:center}
+    .scoreboard{display:flex; gap:8px; justify-content:center; margin-bottom:12px}
+    .score{background:linear-gradient(180deg,var(--bg2),#fff); padding:8px 12px; border-radius:10px; text-align:center; min-width:80px}
+    .score .n{font-weight:700; font-size:18px; color:var(--accent)}
+    .board{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:10px 0}
+    .cell{
+      aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; font-size:44px; font-weight:800;
+      border-radius:10px; background:linear-gradient(180deg,#fff,var(--bg1)); cursor:pointer; user-select:none;
+      box-shadow: 0 4px 12px rgba(155,89,182,0.12) inset;
+    }
+    .cell:hover{ transform:translateY(-2px); }
+    .controls{display:flex; gap:8px; justify-content:center; margin-top:12px}
+    button{padding:8px 12px; border-radius:10px; border:0; cursor:pointer; font-weight:600}
+    .btn-primary{background:var(--accent); color:white}
+    .btn-ghost{background:transparent; border:1px solid var(--accent-2); color:var(--accent)}
+    .meta{font-size:13px; color:var(--muted); text-align:center; margin-top:8px}
+    .status{ text-align:center; margin-top:8px; font-weight:600; color:var(--accent); min-height:20px }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Tic Tac Toe</h1>
+    <div class="scoreboard">
+      <div class="score"><div>Menang</div><div class="n" id="wins">{{ wins }}</div></div>
+      <div class="score"><div>Kalah</div><div class="n" id="losses">{{ losses }}</div></div>
+      <div class="score"><div>Seri</div><div class="n" id="draws">{{ draws }}</div></div>
+    </div>
+
+    <div id="board" class="board"></div>
+
+    <div class="controls">
+      <button class="btn-primary" id="restart">Main Lagi</button>
+      <button class="btn-ghost" id="resetScore">Reset Skor</button>
+    </div>
+
+    <div class="status" id="status"></div>
+    <div class="meta">Klik kotak untuk mulai. Pemain = X, Komputer = O.</div>
+  </div>
+
+<script>
+// Frontend game logic + minimax AI
+const boardEl = document.getElementById('board');
+const statusEl = document.getElementById('status');
+const winsEl = document.getElementById('wins');
+const lossesEl = document.getElementById('losses');
+const drawsEl = document.getElementById('draws');
+let board = Array(9).fill(null); // null, 'X', 'O'
+let isGameOver = false;
+const human = 'X';
+const ai = 'O';
+
+function createBoard(){
+  boardEl.innerHTML='';
+  for(let i=0;i<9;i++){
+    const cell = document.createElement('div');
+    cell.className='cell';
+    cell.dataset.i = i;
+    cell.addEventListener('click', ()=>onCellClick(i));
+    cell.textContent = board[i]||'';
+    boardEl.appendChild(cell);
+  }
+}
+
+function onCellClick(i){
+  if(isGameOver) return;
+  if(board[i]) return;
+  board[i]=human; render();
+  const res = checkWinner(board);
+  if(res){ endGame(res); return; }
+  // AI move after short delay
+  setTimeout(()=>{
+    const move = findBestMove(board);
+    if(move!=null){ board[move]=ai; }
+    render();
+    const r = checkWinner(board);
+    if(r){ endGame(r); }
+  }, 200);
+}
+
+function render(){
+  const cells = boardEl.querySelectorAll('.cell');
+  cells.forEach((c,idx)=> c.textContent = board[idx]||'');
+}
+
+function checkWinner(b){
+  const wins = [ [0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6] ];
+  for(const line of wins){
+    const [a,b1,c] = line;
+    if(b[a] && b[a]===b[b1] && b[a]===b[c]){
+      return {winner: b[a], line};
+    }
+  }
+  if(b.every(v=>v)) return {winner: 'draw'};
+  return null;
+}
+
+function endGame(result){
+  isGameOver = true;
+  if(result.winner === 'draw'){
+    statusEl.textContent = 'Seri! ._.';
+    sendResult('draw');
+  } else if(result.winner === human){
+    statusEl.textContent = 'Selamat, kamu menang! XD';
+    sendResult('win');
+  } else {
+    statusEl.textContent = 'Komputer menang! :(';
+    sendResult('lose');
+  }
+}
+
+function sendResult(result){
+  fetch('/result',{
+    method:'POST',
+    headers:{ 'Content-Type':'application/json' },
+    body: JSON.stringify({ result })
+  }).then(r=>r.json()).then(data=>{
+    if(data.success){
+      winsEl.textContent = data.wins;
+      lossesEl.textContent = data.losses;
+      drawsEl.textContent = data.draws;
+    }
+  }).catch(e=>console.error(e));
+}
+
+// Reset / restart handlers
+document.getElementById('restart').addEventListener('click', ()=>{
+  board = Array(9).fill(null); isGameOver=false; statusEl.textContent=''; render();
+});
+
+document.getElementById('resetScore').addEventListener('click', ()=>{
+  if(!confirm('Reset semua skor?')) return;
+  fetch('/reset',{method:'POST'}).then(r=>r.json()).then(data=>{
+    if(data.success){ winsEl.textContent=0; lossesEl.textContent=0; drawsEl.textContent=0; }
+  });
+});
+
+// --- Minimax implementation ---
+function findBestMove(boardState){
+  // returns index
+  const avail = boardState.map((v,i)=> v? null:i).filter(v=>v!==null);
+  // if first move, choose center or corner
+  if(avail.length === 9) return 4; // center
+
+  let bestScore = -Infinity;
+  let bestMove = null;
+  for(const i of avail){
+    boardState[i]=ai;
+    const score = minimax(boardState, 0, false);
+    boardState[i]=null;
+    if(score>bestScore){ bestScore = score; bestMove=i; }
+  }
+  return bestMove;
+}
+
+function minimax(b, depth, isMaximizing){
+  const result = checkWinner(b);
+  if(result){
+    if(result.winner === ai) return 10 - depth;
+    else if(result.winner === human) return depth - 10;
+    else return 0; // draw
+  }
+  const avail = b.map((v,i)=> v? null:i).filter(v=>v!==null);
+  if(isMaximizing){
+    let best = -Infinity;
+    for(const i of avail){
+      b[i]=ai;
+      best = Math.max(best, minimax(b, depth+1, false));
+      b[i]=null;
+    }
+    return best;
+  } else {
+    let best = Infinity;
+    for(const i of avail){
+      b[i]=human;
+      best = Math.min(best, minimax(b, depth+1, true));
+      b[i]=null;
+    }
+    return best;
+  }
+}
+
+// init
+createBoard();
+</script>
+</body>
+</html>
